@@ -1,4 +1,4 @@
-# Learn websocket
+# Learn WebSocket
 
 websocketの勉強用
 

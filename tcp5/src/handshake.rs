@@ -71,8 +71,20 @@ impl Head {
 }
 
 pub fn client(stream: &mut BufReader<TcpStream>, nonce: [u8; 16]) -> io::Result<()> {
-    let key = BASE64.encode(nonce);
     let host = stream.get_ref().peer_addr()?;
+    client_with_host(stream, nonce, &host.to_string())
+}
+
+// プロキシ経由では TCP の接続先と HTTP の Host が異なる。
+pub fn client_with_host(
+    stream: &mut BufReader<TcpStream>,
+    nonce: [u8; 16],
+    host: &str,
+) -> io::Result<()> {
+    if host.is_empty() || host.bytes().any(|b| !b.is_ascii_graphic()) {
+        return Err(invalid("invalid host"));
+    }
+    let key = BASE64.encode(nonce);
     let request = format!(
         "GET /ws HTTP/1.1\r\n\
          Host: {host}\r\n\
@@ -101,7 +113,7 @@ pub fn client(stream: &mut BufReader<TcpStream>, nonce: [u8; 16]) -> io::Result<
     Ok(())
 }
 
-fn response(reader: &mut impl BufRead) -> io::Result<String> {
+pub fn response(reader: &mut impl BufRead) -> io::Result<String> {
     let request = Head::read(reader)?;
     if request.start != "GET /ws HTTP/1.1" || request.one("sec-websocket-version")? != "13" {
         return Err(invalid("expected GET /ws and WebSocket version 13"));
